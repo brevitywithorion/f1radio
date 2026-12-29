@@ -217,3 +217,24 @@ def test_historical_shootout_alias_does_not_select_regular_qualifying():
     rows = [session(1, name="Qualifying", kind="Qualifying"),
             session(2, name="Sprint Qualifying", kind="Qualifying")]
     assert resolve_from_rows([meeting()], rows, 2026, "Canada", "SS")["session_key"] == 2
+
+
+@pytest.mark.parametrize("circuit", ["---", "   ", "鈴鹿"])
+def test_alias_that_normalizes_to_empty_does_not_match(circuit):
+    rows = [meeting(10, "River Grand Prix", "North", circuit)]
+    with pytest.raises(SessionNotFoundError):
+        resolve_from_rows(rows, [session(100)], 2026, "Zzzzz", "R")
+    for query in ("River", "North"):
+        assert resolve_from_rows(rows, [session(100)], 2026, query, "R")["session_key"] == 100
+
+    rows.append(meeting(20, "Harbor Grand Prix", "South", "Coastal"))
+    sessions = [session(100), session(200, 20)]
+    assert resolve_from_rows(rows, sessions, 2026, "Harbor", "R")["session_key"] == 200
+
+
+def test_partial_match_still_ignores_null_alias_and_uses_accents():
+    rows = [meeting(10, "River Grand Prix", "North", None)]
+    rows.append(meeting(20, "Harbor Grand Prix", "South", "Montréal"))
+    sessions = [session(100), session(200, 20)]
+    assert resolve_from_rows(rows, sessions, 2026, "the Montréal race", "R")["session_key"] == 200
+    assert resolve_from_rows(rows, sessions, 2026, "River Grand", "R")["session_key"] == 100
