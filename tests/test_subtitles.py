@@ -210,3 +210,22 @@ def test_cli_edit_list_matches_subtitles_and_neutralizes_csv(store, capsys):
           "--gap", "0.5", "--format", "srt", "-o", "cuts.srt"])
     srt = parse_subtitles(Path("cuts.srt").read_text(), "srt")
     assert srt[1].start == data["entries"][1]["timeline_start"] + 1
+
+
+@pytest.mark.parametrize("fmt,timing", [
+    ("srt", "00:00:60,000 --> 00:01:01,000"),
+    ("srt", "00:00:02,000 --> 00:01:60,000"),
+    ("vtt", "00:02.000 --> 00:60.000"),
+    ("vtt", "bad --> 00:03.000"),
+])
+def test_invalid_timestamp_names_cue_without_caption(fmt, timing):
+    caption = "Fictional purple lantern caption 🏎"
+    if fmt == "srt":
+        text = f"1\n00:00:00,000 --> 00:00:01,000\nFirst\n\n9\n{timing}\n{caption}\n"
+    else:
+        text = f"WEBVTT\n\n00:00.000 --> 00:01.000\nFirst\n\nsecond\n{timing}\n{caption}\n"
+    with pytest.raises(ValueError) as error:
+        parse_subtitles(text, fmt)
+    message = str(error.value)
+    assert "timestamp" in message and "cue 2" in message
+    assert caption not in message

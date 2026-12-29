@@ -101,7 +101,10 @@ def parse_subtitles(text: str, format: str) -> tuple[Caption, ...]:
         times = re.fullmatch(r"(\S+)[ \t]+-->[ \t]+(\S+)", lines.pop(0))
         if not times:
             raise ValueError(f"Invalid timing line at cue {n}")
-        start, end = (_read_stamp(part, separator) for part in times.groups())
+        try:
+            start, end = (_read_stamp(part, separator) for part in times.groups())
+        except ValueError as exc:
+            raise ValueError(f"Invalid subtitle timestamp at cue {n}") from exc
         if result and start < result[-1].start:
             raise ValueError("Expected captions in start-time order")
         body = "\n".join(lines)
